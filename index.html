@@ -63,9 +63,9 @@ nav button[aria-selected=true]{color:#fff;border-color:var(--green)}
 <div class="wrap"><div id="status">Carregando…</div></div>
 <section id="login" class="panel" hidden>
   <h2>Entrar</h2>
-  <p class="note">Use o e-mail e a senha cadastrados pela Qualidade.</p>
+  <p class="note">Use o usuário (ou e-mail) e a senha cadastrados pela Qualidade.</p>
   <form id="fLogin">
-    <label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required>
+    <label for="lEmail">Usuário ou e-mail</label><input id="lEmail" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="ex.: joao.silva">
     <label for="lSenha">Senha</label><input id="lSenha" type="password" autocomplete="current-password" required>
     <button class="btn red" style="width:100%;margin-top:16px">Entrar</button>
   </form>
@@ -242,7 +242,7 @@ dialog::backdrop{background:#0009}
       <h2>Cadastrar usuário</h2>
       <form id="fUser" autocomplete="off">
         <label for="uNome">Nome completo</label><input id="uNome" required>
-        <label for="uEmail">E-mail</label><input id="uEmail" type="email" required>
+        <label for="uEmail">Usuário (login)</label><input id="uEmail" type="text" required autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex.: joao.silva — ou um e-mail, se preferir">
         <div class="row">
           <div><label for="uSenha">Senha inicial</label><input id="uSenha" type="text" minlength="6" required placeholder="mín. 6 caracteres"></div>
           <div><label for="uPerfil">Perfil</label><select id="uPerfil"><option value="motorista">Motorista</option><option value="admin">Administrador</option></select></div>
@@ -254,7 +254,7 @@ dialog::backdrop{background:#0009}
     </div>
     <div>
       <table class="stack" id="tUser">
-        <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Último acesso</th><th>Situação</th><th></th></tr></thead>
+        <thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Último acesso</th><th>Situação</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
       <p class="note" id="userVazio"></p>

@@ -3,6 +3,9 @@
 {
 const CFG = window.FROTA_CONFIG || {};
 const BUCKET = 'frota-fotos';
+const DOMINIO = '@frota.elluambiental.com.br'; // e-mail interno de quem entra só com usuário
+const paraEmail = x => { x = String(x||'').trim().toLowerCase(); return x.includes('@') ? x : x + DOMINIO; };
+const paraLogin = e => String(e||'').endsWith(DOMINIO) ? e.slice(0, -DOMINIO.length) : e;
 const MODELOS={strada:'Fiat Strada 2026',kwid:'Renault Kwid 2026',saveiro:'Volkswagen Saveiro 2027',outro:'Outro modelo'};
 const CATS=[
  {n:'Avarias por vista',v:1,it:[['frente','Frente'],['traseira','Traseira'],['esquerdo','Lado esquerdo'],['direito','Lado direito'],['topo','Topo']]},
@@ -294,7 +297,7 @@ async function carregarUsuarios(){
 function renderUsuarios(){
   usuarios.sort((a,b)=>(a.nome||a.email).localeCompare(b.nome||b.email));
   $('tUser').tBodies[0].innerHTML=usuarios.map(u=>`<tr data-uid="${esc(u.id)}">
-    <td><b>${esc(u.nome||'—')}</b></td><td>${esc(u.email)}</td>
+    <td><b>${esc(u.nome||'—')}</b></td><td>${esc(paraLogin(u.email))}</td>
     <td>${u.perfil==='admin'?'Administrador':'Motorista'}</td>
     <td>${u.ultimo_acesso?fmt(u.ultimo_acesso):'nunca'}</td>
     <td>${u.ativo?'<span class="pill p-ok">Ativo</span>':'<span class="pill p-nc">Desativado</span>'}</td>
@@ -305,10 +308,12 @@ $('fUser').addEventListener('submit',async e=>{
   e.preventDefault();
   const m=$('uMsg');m.textContent='Criando…';
   try{
-    await adm({acao:'criar',nome:$('uNome').value.trim(),email:$('uEmail').value.trim().toLowerCase(),senha:$('uSenha').value,perfil:$('uPerfil').value});
-    m.textContent=`Usuário ${$('uEmail').value.trim()} criado. Envie o link do app, o e-mail e a senha inicial para ele.`;
+    const login=$('uEmail').value.trim().toLowerCase();
+    if(!login.includes('@')&&!/^[a-z0-9._-]{3,40}$/.test(login)){m.textContent='Usuário: use de 3 a 40 letras minúsculas, números, ponto, hífen ou _ (sem espaços e sem acentos).';$('uEmail').focus();return}
+    await adm({acao:'criar',nome:$('uNome').value.trim(),email:paraEmail(login),senha:$('uSenha').value,perfil:$('uPerfil').value});
+    m.textContent=`Usuário ${login} criado. Envie para ele o link do app, o usuário e a senha inicial.`;
     e.target.reset();carregarUsuarios();
-  }catch(err){m.textContent='Erro: '+(/already|registered|exists/i.test(err.message)?'já existe um usuário com esse e-mail.':err.message)}
+  }catch(err){m.textContent='Erro: '+(/already|registered|exists/i.test(err.message)?'esse usuário já existe.':err.message)}
 });
 $('tUser').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
@@ -325,7 +330,7 @@ function abrirSenha(u){
   $('dlgBody').innerHTML=`<h2>Nova senha</h2><p class="note"></p>
    <form id="fSenha"><label for="nsSenha">Nova senha (mín. 6 caracteres)</label><input id="nsSenha" type="text" minlength="6" required autocomplete="off">
    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn red">Salvar</button><button type="button" class="btn ghost" id="nsCancel">Cancelar</button></div></form><p class="note" id="nsMsg"></p>`;
-  $('dlgBody').querySelector('.note').textContent=(u.nome?u.nome+' · ':'')+u.email;
+  $('dlgBody').querySelector('.note').textContent=(u.nome?u.nome+' · ':'')+paraLogin(u.email);
   $('nsCancel').onclick=()=>$('dlg').close();
   $('fSenha').onsubmit=async ev=>{
     ev.preventDefault();$('nsMsg').textContent='Salvando…';
@@ -365,8 +370,8 @@ function entrou(u){
 }
 $('fLogin').addEventListener('submit',async e=>{
   e.preventDefault();$('lMsg').textContent='Entrando…';
-  const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lSenha').value});
-  $('lMsg').textContent=error?'E-mail ou senha incorretos.':'';
+  const {error}=await sb.auth.signInWithPassword({email:paraEmail($('lEmail').value),password:$('lSenha').value});
+  $('lMsg').textContent=error?'Usuário ou senha incorretos.':'';
 });
 $('btnSair').addEventListener('click',()=>sb.auth.signOut());
 
