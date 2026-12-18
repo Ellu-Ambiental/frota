@@ -41,7 +41,7 @@ function renderChecklist(){
   const mk=modeloAtual(),temImg=MODELOS[mk]&&mk!=='outro';
   $('checklist').innerHTML=CATS.map(c=>`<div class="cat"><h2>${c.n}<small>${c.v?'marque avarias, riscos e amassados':c.it.length+' itens'}</small></h2>${c.it.map(([id,nm])=>`
    <div class="item${state.ai[id]?' ai-filled':''}${c.v&&temImg?' vista':''}" data-id="${id}">
-     ${c.v&&temImg?`<img src="img/${mk}-${id}.jpg" alt="${nm}">`:''}
+     ${c.v&&temImg?`<img src="${mk}-${id}.jpg" alt="${nm}">`:''}
      <div class="nm">${nm}</div>
      <div class="seg" role="group" aria-label="${nm}">${Object.entries(ST).map(([s,l])=>`<button type="button" data-s="${s}" class="${state.it[id]===s?'on':''}" aria-pressed="${state.it[id]===s}">${l}</button>`).join('')}</div>
      ${(state.it[id]==='at'||state.it[id]==='nc'||state.obs[id])?`<input placeholder="Descreva o problema" data-obs="${id}" value="${esc(state.obs[id])}">`:''}

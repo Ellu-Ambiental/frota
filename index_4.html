@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frota – vistoria de veículos</title>
+<link rel="icon" href="logo.jpg">
+<meta name="theme-color" content="#0b1f4a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a1630);--ink:light-dark(#0b1f4a,#eaf0fb);--mute:light-dark(#55637d,#9fb0cc);--line:light-dark(#d5deee,#22355e);--panel:light-dark(#e6eefb,#11224a);--navy:#0b1f4a;--red:light-dark(#1f5fd1,#5b93f0);--green:#8cc63f;--slate:light-dark(#1f5fd1,#7fb0ff);--ok:light-dark(#1d7a46,#5cc98b);--warn:light-dark(#a86200,#f0b04a);--bad:light-dark(#c10f09,#ff6b63)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font:italic 700 1em/1.05 "Barlow Condensed",Inter,sans-serif;text-transform:uppercase;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--navy);color:#fff;background-image:linear-gradient(115deg,transparent 72%,#1f5fd1 72%,#1f5fd1 73.5%,transparent 73.5%,transparent 75%,#3d7ff0 75%,#3d7ff0 76%,transparent 76%)}
+.top{display:flex;align-items:center;gap:18px;padding:16px 0 10px;flex-wrap:wrap}
+.top img{height:64px;border-radius:6px}
+.top h1{font:italic 800 clamp(28px,5vw,44px)/1.05 "Barlow Condensed",Inter,sans-serif;flex:1 1 280px;text-transform:uppercase}
+.top h1 small{display:block;font:600 15px Inter,sans-serif;text-transform:none;color:var(--green);font-style:normal;margin-top:4px}
+nav{display:flex;gap:4px}
+#login{max-width:420px;margin:32px auto;padding:22px}
+#login h2{font-size:28px;margin-bottom:6px}
+nav button{border:0;background:none;padding:12px 14px;min-height:44px;font-weight:600;color:#b9c7e6;border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:#fff;border-color:var(--green)}
+#status{font-size:13px;color:var(--mute);padding:6px 0}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <img src="logo.jpg" alt="Éllu Ambiental">
+      <h1>Check list do veículo<small>Mantenha o check list atualizado e o carro limpo e organizado</small></h1>
+    </div>
+    <nav class="scroll" role="tablist">
+      <button role="tab" data-v="nova" aria-selected="true">Nova vistoria</button>
+      <button role="tab" data-v="historico" aria-selected="false">Histórico</button>
+      <button role="tab" data-v="veiculos" aria-selected="false">Veículos</button>
+      <button id="btnSair" type="button" hidden style="margin-left:auto;color:#b9c7e6">Sair</button>
+    </nav>
+  </div>
+</header>
+<div class="wrap"><div id="status">Carregando…</div></div>
+<section id="login" class="panel" hidden>
+  <h2>Entrar</h2>
+  <p class="note">Use o e-mail e a senha cadastrados pela Qualidade.</p>
+  <form id="fLogin">
+    <label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required>
+    <label for="lSenha">Senha</label><input id="lSenha" type="password" autocomplete="current-password" required>
+    <button class="btn red" style="width:100%;margin-top:16px">Entrar</button>
+  </form>
+  <p class="note" id="lMsg"></p>
+</section>
+
+<style>
+main{padding-bottom:60px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.sticky{position:sticky;top:12px;align-self:start}}
+.panel{background:var(--panel);padding:18px}
+.panel h2{font-size:24px;margin-bottom:12px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--bg);border-radius:4px;min-height:44px}
+textarea{min-height:70px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
+.btn{border:0;border-radius:4px;padding:12px 16px;min-height:44px;font-weight:700;background:var(--ink);color:var(--bg)}
+.btn.red{background:var(--red);color:#fff}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--slate);padding:22px;text-align:center;background:var(--bg);cursor:pointer;border-radius:4px}
+.drop strong{font-size:17px}
+.drop span{font-size:13px;color:var(--mute)}
+video{width:100%;max-height:280px;background:#000;margin-top:12px;border-radius:4px}
+.frames{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px}
+.frames img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:2px}
+.ai{margin-top:12px;font-size:14px}
+.ai .bar{height:6px;background:var(--line);margin-top:6px;border-radius:3px;overflow:hidden}
+.ai .bar i{display:block;height:100%;background:var(--red);width:0;transition:width .3s}
+.resumo{margin-top:12px;padding:12px;background:var(--bg);border-left:4px solid var(--slate);font-size:14px;white-space:pre-wrap}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<main class="wrap" id="app" hidden>
+<section id="v-nova">
+  <div class="grid">
+    <div class="sticky">
+      <div class="panel">
+        <h2>1. Veículo e vídeo</h2>
+        <form id="fCab" onsubmit="return false">
+          <label for="veiculo">Veículo</label>
+          <select id="veiculo"><option value="">Selecione…</option></select>
+          <div class="row">
+            <div><label for="motorista">Motorista / responsável</label><input id="motorista" autocomplete="name"></div>
+            <div><label for="tipo">Tipo</label><select id="tipo"><option>Saída</option><option>Retorno</option><option>Diária</option><option>Semanal</option></select></div>
+          </div>
+          <div class="row">
+            <div><label for="km">Hodômetro (km)</label><input id="km" inputmode="numeric"></div>
+            <div><label for="comb">Combustível</label><select id="comb"><option value="">—</option><option>Reserva</option><option>1/4</option><option>1/2</option><option>3/4</option><option>Cheio</option></select></div>
+          </div>
+        </form>
+        <label for="vid" style="margin-top:16px">Vídeo da volta no veículo</label>
+        <label class="drop" for="vid" id="dropzone">
+          <strong>Gravar ou escolher vídeo</strong>
+          <span>No celular abre a câmera. Dê uma volta lenta no carro (frente, lado esquerdo, traseira, lado direito, pneus), abra o capô e filme o painel ligado no final.</span>
+        </label>
+        <input type="file" id="vid" accept="video/*" capture="environment" hidden>
+        <video id="prev" controls playsinline muted hidden></video>
+        <div class="frames" id="frames"></div>
+        <button class="btn red" id="btnAI" style="width:100%;margin-top:12px" disabled>Preencher checklist pelo vídeo</button>
+        <div class="ai" id="aiBox" hidden><span id="aiMsg"></span><div class="bar"><i id="aiBar"></i></div></div>
+        <div class="resumo" id="resumo" hidden></div>
+        <p class="note">A IA (Google Gemini) marca o que consegue ver; itens não visíveis ficam para você conferir. Revise tudo antes de salvar.</p>
+      </div>
+    </div>
+    <div>
+      <style>
+      .cat{margin-bottom:22px}
+      .cat h2{font-size:22px;padding:8px 12px;background:var(--navy);color:#fff;border-radius:6px 6px 0 0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+      .cat h2 small{font:500 13px Inter,sans-serif;color:#b9c7e6;text-transform:none}
+      .item.vista{grid-template-columns:120px minmax(0,1fr) auto}
+      .item.vista img{width:120px;height:64px;object-fit:contain;background:#fff;border-radius:4px}
+      .item.vista input{grid-column:1/-1}
+      @media(max-width:520px){.item.vista{grid-template-columns:90px minmax(0,1fr)}.item.vista img{width:90px;height:52px}.item.vista .seg{grid-column:1/-1}}
+      .item{padding-inline:4px}
+      .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+      .item .nm{font-weight:500}
+      .item .tag{display:inline-block;font-size:12px;font-weight:700;color:var(--slate);margin-left:6px}
+      .seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+      .seg button{border:0;background:var(--bg);min-width:44px;min-height:40px;padding:0 10px;font-size:14px;font-weight:600;color:var(--mute)}
+      .seg button+button{border-left:1px solid var(--line)}
+      .seg button.on[data-s=ok]{background:var(--ok);color:#fff}
+      .seg button.on[data-s=at]{background:var(--warn);color:#fff}
+      .seg button.on[data-s=nc]{background:var(--bad);color:#fff}
+      .seg button.on[data-s=na]{background:var(--mute);color:var(--bg)}
+      .item input{grid-column:1/-1;min-height:38px;padding:6px 10px;font-size:15px}
+      .item.ai-filled .nm::after{content:" · IA";color:var(--slate);font-size:12px;font-weight:700}
+      .sum{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:16px;background:var(--panel);position:sticky;bottom:0;margin-top:8px}
+      .sum b{font-size:28px;font-family:"Barlow Condensed",sans-serif;line-height:1}
+      .sum .k{font-size:13px;color:var(--mute)}
+      .sum .sp{flex:1}
+      @media(max-width:600px){.seg button{flex:1}.sum{gap:10px;padding:10px 12px}.sum b{font-size:22px}.sum .btn{padding:10px 12px}}
+      </style>
+      <div id="checklist"></div>
+      <label for="obsGeral">Observações gerais</label>
+      <textarea id="obsGeral"></textarea>
+      <div class="sum">
+        <div><b id="sOk">0</b><div class="k">conforme</div></div>
+        <div><b id="sAt" style="color:var(--warn)">0</b><div class="k">atenção</div></div>
+        <div><b id="sNc" style="color:var(--bad)">0</b><div class="k">não conforme</div></div>
+        <div><b id="sPend">0</b><div class="k">pendentes</div></div>
+        <span class="sp"></span>
+        <button class="btn ghost" id="btnLimpar">Limpar</button>
+        <button class="btn red" id="btnSalvar">Salvar vistoria</button>
+      </div>
+      <p class="note" id="saveMsg"></p>
+    </div>
+  </div>
+</section>
+
+<style>
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px;margin:18px 0 12px;align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.kpis div{background:var(--panel);padding:14px}
+.kpis b{display:block;font:600 34px/1 "Barlow Condensed",sans-serif}
+.kpis span{font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 6px}
+td{border-bottom:1px solid var(--line);padding:10px 6px;vertical-align:top}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;color:#fff}
+.p-ok{background:var(--ok)}.p-at{background:var(--warn)}.p-nc{background:var(--bad)}
+.link{background:none;border:0;color:var(--slate);font-weight:600;padding:6px 0;min-height:36px;text-decoration:underline}
+dialog{border:0;padding:0;max-width:760px;width:calc(100% - 24px);background:var(--bg);color:var(--ink);max-height:90vh}
+dialog::backdrop{background:#0009}
+.dlg{padding:20px}
+.dlg h2{font-size:28px;margin-bottom:6px}
+.dlg ul{padding-left:18px}
+.dlg li{margin:3px 0}
+</style>
+<section id="v-historico" hidden>
+  <div class="filters">
+    <div><label for="fVei">Veículo</label><select id="fVei"><option value="">Todos</option></select></div>
+    <div><label for="fSit">Situação</label><select id="fSit"><option value="">Todas</option><option value="nc">Com não conformidade</option><option value="at">Com atenção</option><option value="ok">Tudo conforme</option></select></div>
+    <div><label for="fBusca">Buscar</label><input id="fBusca" placeholder="motorista, observação…"></div>
+    <div><button class="btn ghost" id="btnCsv" style="width:100%">Exportar CSV</button></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="scroll">
+    <table class="stack" id="tHist">
+      <thead><tr><th>Data</th><th>Veículo</th><th>Motorista</th><th>Tipo</th><th>Km</th><th>Situação</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note" id="histVazio"></p>
+</section>
+
+<section id="v-veiculos" hidden>
+  <div class="grid" style="margin-top:18px">
+    <div class="panel">
+      <h2>Cadastrar veículo</h2>
+      <form id="fVeic">
+        <div class="row">
+          <div><label for="vPlaca">Placa</label><input id="vPlaca" required placeholder="ABC1D23" style="text-transform:uppercase"></div>
+          <div><label for="vModelo">Modelo</label><select id="vModelo" required><option value="strada">Fiat Strada 2026</option><option value="kwid">Renault Kwid 2026</option><option value="saveiro">Volkswagen Saveiro 2027</option><option value="outro">Outro</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="vAno">Ano</label><input id="vAno" inputmode="numeric"></div>
+          <div><label for="vSetor">Setor / uso</label><input id="vSetor" placeholder="Amostragem campo"></div>
+        </div>
+        <button class="btn red" style="margin-top:14px">Salvar veículo</button>
+      </form>
+    </div>
+    <div>
+      <table class="stack" id="tVeic">
+        <thead><tr><th>Placa</th><th>Modelo</th><th>Ano</th><th>Setor</th><th>Última vistoria</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" id="veicVazio"></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
