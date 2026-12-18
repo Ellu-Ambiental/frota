@@ -294,16 +294,26 @@ async function carregarUsuarios(){
   try{usuarios=(await adm({acao:'listar'})).usuarios||[];renderUsuarios()}
   catch(err){$('userVazio').textContent='Não foi possível listar: '+err.message}
 }
+const iniciais=u=>{const n=(u.nome||paraLogin(u.email)||'?').replace(/[@.].*$/,'').trim().split(/\s+/);return((n[0]||'?')[0]+(n.length>1?n[n.length-1][0]:'')).toUpperCase()};
 function renderUsuarios(){
-  usuarios.sort((a,b)=>(a.nome||a.email).localeCompare(b.nome||b.email));
-  $('tUser').tBodies[0].innerHTML=usuarios.map(u=>`<tr data-uid="${esc(u.id)}">
-    <td><b>${esc(u.nome||'—')}</b></td><td>${esc(paraLogin(u.email))}</td>
-    <td>${u.perfil==='admin'?'Administrador':'Motorista'}</td>
-    <td>${u.ultimo_acesso?fmt(u.ultimo_acesso):'nunca'}</td>
-    <td>${u.ativo?'<span class="pill p-ok">Ativo</span>':'<span class="pill p-nc">Desativado</span>'}</td>
-    <td>${u.id===usuario?.id?'<span class="note">você</span>':`<button class="link" data-a="senha">Nova senha</button> · <button class="link" data-a="perfil">${u.perfil==='admin'?'Tornar motorista':'Tornar admin'}</button> · <button class="link" data-a="${u.ativo?'desativar':'ativar'}">${u.ativo?'Desativar':'Reativar'}</button>`}</td></tr>`).join('');
-  $('userVazio').textContent=usuarios.length?'':'Nenhum usuário.';
+  const q=$('uBusca').value.toLowerCase().trim(),f=$('uFiltro').value;
+  usuarios.sort((a,b)=>(a.nome||paraLogin(a.email)).localeCompare(b.nome||paraLogin(b.email),'pt-BR'));
+  const l=usuarios.filter(u=>(!q||(u.nome+' '+paraLogin(u.email)).toLowerCase().includes(q))&&(!f||(f==='off'?!u.ativo:u.perfil===f&&u.ativo)));
+  const nAdm=usuarios.filter(u=>u.perfil==='admin'&&u.ativo).length,nMot=usuarios.filter(u=>u.perfil!=='admin'&&u.ativo).length,nOff=usuarios.filter(u=>!u.ativo).length;
+  $('uCount').textContent=`${usuarios.length} usuários · ${nMot} motoristas · ${nAdm} administradores${nOff?` · ${nOff} desativados`:''}`;
+  $('uList').innerHTML=l.map(u=>{const eu=u.id===usuario?.id;return`<div class="urow${u.perfil==='admin'?' adm':''}${u.ativo?'':' off'}" data-uid="${esc(u.id)}">
+    <div class="av" aria-hidden="true">${esc(iniciais(u))}</div>
+    <div class="ui"><b>${esc(u.nome||'Sem nome')}${eu?' (você)':''}</b><span>${esc(paraLogin(u.email))} · ${u.ultimo_acesso?'último acesso '+fmt(u.ultimo_acesso):'nunca entrou'}</span></div>
+    <div class="ub"><span class="tag${u.perfil==='admin'?' admin':''}">${u.perfil==='admin'?'Administrador':'Motorista'}</span>${u.ativo?'<span class="pill p-ok">Ativo</span>':'<span class="pill p-nc">Desativado</span>'}</div>
+    <div class="ua">
+      <button class="sbtn" data-a="nome">Editar nome</button>
+      <button class="sbtn" data-a="senha">Nova senha</button>
+      ${eu?'':`<button class="sbtn" data-a="perfil">${u.perfil==='admin'?'Tornar motorista':'Tornar administrador'}</button>
+      <button class="sbtn ${u.ativo?'danger':'ok'}" data-a="${u.ativo?'desativar':'ativar'}">${u.ativo?'Desativar':'Reativar'}</button>`}
+    </div></div>`}).join('');
+  $('userVazio').textContent=l.length?'':(usuarios.length?'Nenhum usuário com esse filtro.':'Nenhum usuário.');
 }
+['uBusca','uFiltro'].forEach(i=>$(i).addEventListener('input',renderUsuarios));
 $('fUser').addEventListener('submit',async e=>{
   e.preventDefault();
   const m=$('uMsg');m.textContent='Criando…';
@@ -315,29 +325,31 @@ $('fUser').addEventListener('submit',async e=>{
     e.target.reset();carregarUsuarios();
   }catch(err){m.textContent='Erro: '+(/already|registered|exists/i.test(err.message)?'esse usuário já existe.':err.message)}
 });
-$('tUser').addEventListener('click',async e=>{
+$('uList').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
-  const id=b.closest('tr').dataset.uid,u=usuarios.find(x=>x.id===id),a=b.dataset.a;
-  if(a==='senha'){abrirSenha(u);return}
-  if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Confirmar?';return}
-  try{
-    if(a==='perfil')await adm({acao:'perfil',id,perfil:u.perfil==='admin'?'motorista':'admin'});
-    else await adm({acao:a,id});
-    carregarUsuarios();
-  }catch(err){$('userVazio').textContent='Erro: '+err.message}
+  const u=usuarios.find(x=>x.id===b.closest('.urow').dataset.uid),a=b.dataset.a,quem=(u.nome||paraLogin(u.email));
+  if(a==='nome')return abrirForm('Editar nome',quem,'Nome completo',u.nome,'text',v=>adm({acao:'nome',id:u.id,nome:v}),'Nome atualizado.');
+  if(a==='senha')return abrirForm('Nova senha',quem+' · '+paraLogin(u.email),'Nova senha (mín. 6 caracteres)','','text',v=>{if(v.length<6)throw new Error('A senha precisa ter no mínimo 6 caracteres');return adm({acao:'senha',id:u.id,senha:v})},'Senha alterada. Informe a nova senha ao usuário.');
+  const txt={perfil:u.perfil==='admin'?`Tornar ${quem} motorista? Ele deixa de ver a aba Usuários.`:`Tornar ${quem} administrador? Ele poderá cadastrar e desativar usuários.`,desativar:`Desativar ${quem}? Ele não conseguirá mais entrar. As vistorias dele continuam no histórico.`,ativar:`Reativar o acesso de ${quem}?`}[a];
+  confirmar(txt,a==='desativar'?'Desativar':'Confirmar',()=>a==='perfil'?adm({acao:'perfil',id:u.id,perfil:u.perfil==='admin'?'motorista':'admin'}):adm({acao:a,id:u.id}));
 });
-function abrirSenha(u){
-  $('dlgBody').innerHTML=`<h2>Nova senha</h2><p class="note"></p>
-   <form id="fSenha"><label for="nsSenha">Nova senha (mín. 6 caracteres)</label><input id="nsSenha" type="text" minlength="6" required autocomplete="off">
-   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn red">Salvar</button><button type="button" class="btn ghost" id="nsCancel">Cancelar</button></div></form><p class="note" id="nsMsg"></p>`;
-  $('dlgBody').querySelector('.note').textContent=(u.nome?u.nome+' · ':'')+paraLogin(u.email);
-  $('nsCancel').onclick=()=>$('dlg').close();
-  $('fSenha').onsubmit=async ev=>{
-    ev.preventDefault();$('nsMsg').textContent='Salvando…';
-    try{await adm({acao:'senha',id:u.id,senha:$('nsSenha').value});$('nsMsg').textContent='Senha alterada. Informe a nova senha ao usuário.'}
-    catch(err){$('nsMsg').textContent='Erro: '+err.message}
-  };
+function confirmar(texto,rotulo,acao){
+  $('dlgBody').innerHTML=`<h2>Confirmar</h2><p id="cfTxt"></p><div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn red" id="cfOk"></button><button class="btn ghost" id="cfNo">Cancelar</button></div><p class="note" id="cfMsg"></p>`;
+  $('cfTxt').textContent=texto;$('cfOk').textContent=rotulo;
+  $('cfNo').onclick=()=>$('dlg').close();
+  $('cfOk').onclick=async()=>{$('cfOk').disabled=true;$('cfMsg').textContent='Salvando…';try{await acao();$('dlg').close();carregarUsuarios()}catch(err){$('cfMsg').textContent='Erro: '+err.message;$('cfOk').disabled=false}};
   $('dlg').showModal();
+}
+function abrirForm(titulo,sub,rotulo,valor,tipo,salvar,okMsg){
+  $('dlgBody').innerHTML=`<h2></h2><p class="note" id="afSub"></p><form id="fAf"><label for="afIn"></label><input id="afIn" autocomplete="off" required>
+   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn red">Salvar</button><button type="button" class="btn ghost" id="afNo">Cancelar</button></div></form><p class="note" id="afMsg"></p>`;
+  $('dlgBody').querySelector('h2').textContent=titulo;$('afSub').textContent=sub;$('dlgBody').querySelector('label').textContent=rotulo;
+  $('afIn').type=tipo;$('afIn').value=valor||'';
+  $('afNo').onclick=()=>$('dlg').close();
+  $('fAf').onsubmit=async ev=>{ev.preventDefault();$('afMsg').textContent='Salvando…';
+    try{await salvar($('afIn').value.trim());$('afMsg').textContent=okMsg;carregarUsuarios();setTimeout(()=>$('dlg').open&&$('dlg').close(),1200)}
+    catch(err){$('afMsg').textContent='Erro: '+err.message}};
+  $('dlg').showModal();setTimeout(()=>$('afIn').focus(),50);
 }
 
 /* ---------- dados ---------- */
