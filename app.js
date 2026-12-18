@@ -112,6 +112,12 @@ function renderFrames(){$('frames').innerHTML=frames.map((f,i)=>`<img src="${f.u
 function setAI(m,p){$('aiMsg').textContent=m;$('aiBar').style.width=(p||0)+'%'}
 const b64=blob=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.onerror=j;fr.readAsDataURL(blob)});
 
+/* lê a mensagem de erro devolvida pela Edge Function */
+async function motivo(error){
+  let m=error?.message||String(error);
+  try{const c=error?.context;if(c){const t=await (c.clone?c.clone():c).text();try{const j=JSON.parse(t);m=j?.error||j?.message||t||m}catch(e){if(t)m=t}if(c.status)m+=` (HTTP ${c.status})`}}catch(e){}
+  return m;
+}
 /* ---------- IA (Edge Function → Google Gemini) ---------- */
 $('btnAI').addEventListener('click',async()=>{
   if(!sb||!frames.length)return;
@@ -133,7 +139,7 @@ Responda APENAS em JSON:
     const images=await Promise.all(frames.map(f=>b64(f.blob)));
     setAI('Analisando o vídeo com IA… (pode levar até 1 minuto)',tick);
     const {data:r,error}=await sb.functions.invoke('analisar-video',{body:{prompt,images}});
-    if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error}catch(e){}throw new Error(m)}
+    if(error)throw new Error(await motivo(error));
     if(r?.error)throw new Error(r.error);
     clearInterval(iv);
     let n=0;
@@ -153,7 +159,7 @@ Responda APENAS em JSON:
   }catch(err){
     clearInterval(iv);
     const m=String(err?.message||err);
-    setAI(/429|quota|RESOURCE_EXHAUSTED/i.test(m)?'Limite gratuito da IA atingido. Tente de novo em alguns minutos ou preencha manualmente.':/GEMINI_API_KEY/.test(m)?'IA ainda não configurada (falta a chave do Gemini). Preencha manualmente.':'Falha na análise: '+m,0);
+    setAI(/sobrecarregad|overloaded|503/i.test(m)?'A IA do Google está sobrecarregada agora. Tente de novo em alguns minutos ou preencha manualmente. ('+m+')':/429|quota|RESOURCE_EXHAUSTED/i.test(m)?'Limite gratuito da IA atingido. Tente de novo em alguns minutos ou preencha manualmente.':/GEMINI_API_KEY/.test(m)?'IA ainda não configurada (falta a chave do Gemini). Preencha manualmente.':'Falha na análise: '+m,0);
   }finally{$('btnAI').disabled=false}
 });
 
@@ -284,7 +290,7 @@ $('btnCsv').addEventListener('click',()=>{
 let usuarios=[];
 async function adm(body){
   const {data,error}=await sb.functions.invoke('gerenciar-usuarios',{body});
-  if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error}catch(e){}throw new Error(m)}
+  if(error)throw new Error(await motivo(error));
   if(data?.error)throw new Error(data.error);
   return data;
 }
