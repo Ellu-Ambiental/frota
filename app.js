@@ -29,7 +29,8 @@ const deVist=r=>({id:r.id,data:r.data,veiculo:r.veiculo_id,placa:r.placa,modelo:
 /* ---------- abas ---------- */
 function show(v){
   document.querySelectorAll('nav [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ['nova','historico','veiculos'].forEach(x=>$('v-'+x).hidden=x!==v);
+  ['nova','historico','veiculos','usuarios'].forEach(x=>$('v-'+x).hidden=x!==v);
+  if(v==='usuarios')carregarUsuarios();
   if(location.hash.slice(1)!==v&&!(v==='nova'&&!location.hash))history.replaceState(null,'','#'+v);
 }
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)show(b.dataset.v)});
@@ -275,6 +276,65 @@ $('btnCsv').addEventListener('click',()=>{
   document.body.appendChild(a);a.click();a.remove();
 });
 
+
+/* ---------- usuários (só administradores; via Edge Function gerenciar-usuarios) ---------- */
+let usuarios=[];
+async function adm(body){
+  const {data,error}=await sb.functions.invoke('gerenciar-usuarios',{body});
+  if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error}catch(e){}throw new Error(m)}
+  if(data?.error)throw new Error(data.error);
+  return data;
+}
+async function carregarUsuarios(){
+  if(!sb)return;
+  $('userVazio').textContent='Carregando usuários…';
+  try{usuarios=(await adm({acao:'listar'})).usuarios||[];renderUsuarios()}
+  catch(err){$('userVazio').textContent='Não foi possível listar: '+err.message}
+}
+function renderUsuarios(){
+  usuarios.sort((a,b)=>(a.nome||a.email).localeCompare(b.nome||b.email));
+  $('tUser').tBodies[0].innerHTML=usuarios.map(u=>`<tr data-uid="${esc(u.id)}">
+    <td><b>${esc(u.nome||'—')}</b></td><td>${esc(u.email)}</td>
+    <td>${u.perfil==='admin'?'Administrador':'Motorista'}</td>
+    <td>${u.ultimo_acesso?fmt(u.ultimo_acesso):'nunca'}</td>
+    <td>${u.ativo?'<span class="pill p-ok">Ativo</span>':'<span class="pill p-nc">Desativado</span>'}</td>
+    <td>${u.id===usuario?.id?'<span class="note">você</span>':`<button class="link" data-a="senha">Nova senha</button> · <button class="link" data-a="perfil">${u.perfil==='admin'?'Tornar motorista':'Tornar admin'}</button> · <button class="link" data-a="${u.ativo?'desativar':'ativar'}">${u.ativo?'Desativar':'Reativar'}</button>`}</td></tr>`).join('');
+  $('userVazio').textContent=usuarios.length?'':'Nenhum usuário.';
+}
+$('fUser').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const m=$('uMsg');m.textContent='Criando…';
+  try{
+    await adm({acao:'criar',nome:$('uNome').value.trim(),email:$('uEmail').value.trim().toLowerCase(),senha:$('uSenha').value,perfil:$('uPerfil').value});
+    m.textContent=`Usuário ${$('uEmail').value.trim()} criado. Envie o link do app, o e-mail e a senha inicial para ele.`;
+    e.target.reset();carregarUsuarios();
+  }catch(err){m.textContent='Erro: '+(/already|registered|exists/i.test(err.message)?'já existe um usuário com esse e-mail.':err.message)}
+});
+$('tUser').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const id=b.closest('tr').dataset.uid,u=usuarios.find(x=>x.id===id),a=b.dataset.a;
+  if(a==='senha'){abrirSenha(u);return}
+  if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Confirmar?';return}
+  try{
+    if(a==='perfil')await adm({acao:'perfil',id,perfil:u.perfil==='admin'?'motorista':'admin'});
+    else await adm({acao:a,id});
+    carregarUsuarios();
+  }catch(err){$('userVazio').textContent='Erro: '+err.message}
+});
+function abrirSenha(u){
+  $('dlgBody').innerHTML=`<h2>Nova senha</h2><p class="note"></p>
+   <form id="fSenha"><label for="nsSenha">Nova senha (mín. 6 caracteres)</label><input id="nsSenha" type="text" minlength="6" required autocomplete="off">
+   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn red">Salvar</button><button type="button" class="btn ghost" id="nsCancel">Cancelar</button></div></form><p class="note" id="nsMsg"></p>`;
+  $('dlgBody').querySelector('.note').textContent=(u.nome?u.nome+' · ':'')+u.email;
+  $('nsCancel').onclick=()=>$('dlg').close();
+  $('fSenha').onsubmit=async ev=>{
+    ev.preventDefault();$('nsMsg').textContent='Salvando…';
+    try{await adm({acao:'senha',id:u.id,senha:$('nsSenha').value});$('nsMsg').textContent='Senha alterada. Informe a nova senha ao usuário.'}
+    catch(err){$('nsMsg').textContent='Erro: '+err.message}
+  };
+  $('dlg').showModal();
+}
+
 /* ---------- dados ---------- */
 async function carregar(){
   $('status').textContent='Carregando dados…';
@@ -293,6 +353,10 @@ function entrou(u){
   usuario=u;
   $('login').hidden=!!u;$('app').hidden=!u;$('btnSair').hidden=!u;
   document.querySelector('nav').style.visibility=u?'visible':'hidden';
+  const admin=u?.app_metadata?.role==='admin';
+  $('tabUsuarios').hidden=!admin;
+  if(!admin&&!$('v-usuarios').hidden)show('nova');
+  if(admin&&location.hash==='#usuarios')show('usuarios');
   if(u){
     const nome=u.user_metadata?.nome||u.user_metadata?.full_name;
     if(nome&&!$('motorista').value)$('motorista').value=nome;

@@ -6,6 +6,12 @@
 <title>Frota – vistoria de veículos</title>
 <link rel="icon" href="logo.jpg">
 <meta name="theme-color" content="#0b1f4a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Frota Éllu">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -31,6 +37,7 @@ header{background:var(--navy);color:#fff;background-image:linear-gradient(115deg
 .top h1{font:italic 800 clamp(28px,5vw,44px)/1.05 "Barlow Condensed",Inter,sans-serif;flex:1 1 280px;text-transform:uppercase}
 .top h1 small{display:block;font:600 15px Inter,sans-serif;text-transform:none;color:var(--green);font-style:normal;margin-top:4px}
 nav{display:flex;gap:4px}
+#btnSair{margin-left:auto}#btnInstalar:not([hidden])+#btnSair{margin-left:0}
 #login{max-width:420px;margin:32px auto;padding:22px}
 #login h2{font-size:28px;margin-bottom:6px}
 nav button{border:0;background:none;padding:12px 14px;min-height:44px;font-weight:600;color:#b9c7e6;border-bottom:3px solid transparent}
@@ -47,7 +54,9 @@ nav button[aria-selected=true]{color:#fff;border-color:var(--green)}
       <button role="tab" data-v="nova" aria-selected="true">Nova vistoria</button>
       <button role="tab" data-v="historico" aria-selected="false">Histórico</button>
       <button role="tab" data-v="veiculos" aria-selected="false">Veículos</button>
-      <button id="btnSair" type="button" hidden style="margin-left:auto;color:#b9c7e6">Sair</button>
+      <button role="tab" data-v="usuarios" aria-selected="false" id="tabUsuarios" hidden>Usuários</button>
+      <button id="btnInstalar" type="button" hidden style="margin-left:auto;color:var(--green)">Instalar app</button>
+      <button id="btnSair" type="button" hidden style="color:#b9c7e6">Sair</button>
     </nav>
   </div>
 </header>
@@ -227,6 +236,31 @@ dialog::backdrop{background:#0009}
     </div>
   </div>
 </section>
+<section id="v-usuarios" hidden>
+  <div class="grid" style="margin-top:18px">
+    <div class="panel">
+      <h2>Cadastrar usuário</h2>
+      <form id="fUser" autocomplete="off">
+        <label for="uNome">Nome completo</label><input id="uNome" required>
+        <label for="uEmail">E-mail</label><input id="uEmail" type="email" required>
+        <div class="row">
+          <div><label for="uSenha">Senha inicial</label><input id="uSenha" type="text" minlength="6" required placeholder="mín. 6 caracteres"></div>
+          <div><label for="uPerfil">Perfil</label><select id="uPerfil"><option value="motorista">Motorista</option><option value="admin">Administrador</option></select></div>
+        </div>
+        <button class="btn red" style="margin-top:14px">Criar usuário</button>
+      </form>
+      <p class="note" id="uMsg"></p>
+      <p class="note">Administradores veem esta aba e podem cadastrar, redefinir senhas e desativar usuários. Motoristas só fazem vistorias.</p>
+    </div>
+    <div>
+      <table class="stack" id="tUser">
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Último acesso</th><th>Situação</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" id="userVazio"></p>
+    </div>
+  </div>
+</section>
 </main>
 
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
@@ -237,5 +271,28 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script>
+{
+// Instalar no celular (PWA)
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+const bt=document.getElementById('btnInstalar');
+const instalado=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+let pedido=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();pedido=e;bt.hidden=false});
+addEventListener('appinstalled',()=>{bt.hidden=true;pedido=null});
+if(ios&&!instalado)bt.hidden=false;
+bt.addEventListener('click',async()=>{
+  if(pedido){pedido.prompt();await pedido.userChoice;pedido=null;bt.hidden=true;return}
+  const d=document.getElementById('dlgBody');
+  d.innerHTML='<h2>Instalar no celular</h2>'+(ios
+    ?'<ol><li>Abra este endereço no <b>Safari</b>.</li><li>Toque no botão <b>Compartilhar</b> (quadrado com seta para cima).</li><li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li></ol>'
+    :'<ol><li>Abra este endereço no <b>Chrome</b>.</li><li>Toque no menu <b>⋮</b> no canto superior.</li><li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li></ol>')+
+    '<button class="btn" id="dlgOk">Entendi</button>';
+  document.getElementById('dlgOk').onclick=()=>document.getElementById('dlg').close();
+  document.getElementById('dlg').showModal();
+});
+}
+</script>
 </body>
 </html>
